@@ -1,0 +1,37 @@
+{
+  "policy_version": 22,
+  "sha256_lf": "776b1e210d34ab63caa1a90c91e4d3d601e5da4a8ae9fd54d836b987daefb550",
+  "bytes": 64392,
+  "check_ids": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6",
+    "CLOSE1",
+    "CLOSE2",
+    "CLOSE3",
+    "CLOSE4",
+    "CLOSE5",
+    "CLOSE6"
+  ],
+  "modes": [
+    "guided",
+    "observed",
+    "enforced_per_action"
+  ],
+  "adapters": {
+    "codex": "AGENTS.md",
+    "claude-code": "CLAUDE.md",
+    "gemini-cli": "GEMINI.md",
+    "copilot-repo": ".github/copilot-instructions.md"
+  },
+  "automatic_hooks_installed": false
+}
