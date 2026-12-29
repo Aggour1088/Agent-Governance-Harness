@@ -1,8 +1,14 @@
-# Agent Governance Harness v4
+# Agent Governance Harness v5
 
-A local, experimental governance toolkit for coding agents. The 24-procedure index resolves focused instructions on demand. A project-scoped SQLite journal tracks checkpoints, guarded operations, reservations, decisions and selected regression rules.
+A local, experimental outcome-first governance toolkit for coding agents. The 24-procedure index resolves focused instructions on demand. A project-scoped SQLite journal tracks checkpoints, guarded operations, reservations, decisions and selected regression rules.
 
 [ابدأ هنا بالعربية](START_HERE_AR.md) · [Runtime interface](docs/Runtime.md) · [Validation boundaries](docs/Status_AR.md) · [Plan](docs/Plan_v4_AR.md)
+
+## Verify actual outcomes
+
+[OUTCOME-001 and worked contracts](docs/Outcomes.md) · [Development and tests](CONTRIBUTING.md)
+
+Discover candidate journeys, audit existing markup, prioritize related defects, and test approved user-visible outcomes. A complete checklist cannot close a governed UI task without current rendered evidence and recorded review. Static discovery is heuristic. The agent performs authorized repairs. The harness verifies supported outcomes and selects registered regression cases by affected paths.
 
 ## Start locally
 
@@ -21,7 +27,7 @@ This repository includes experimental host adapters. Adapter tests use local eve
 
 ## Checks
 
-Run python -B tests/verify.py, python -B tests/v3.py and python -B tests/v4.py. The last suite uses the optional verification dependency in requirements-verifier.txt. For isolated installer tests use a temporary user home. Use tests/upgrade.py with an authentic v2 or v3 archive. No real credentials are required.
+Run python -B verify_release.py. For the synthetic browser journey install requirements-browser.txt with Chrome or Chromium on PATH and run python -B tests/v5.py. The last suite uses the optional verification dependency in requirements-verifier.txt. For isolated installer tests use a temporary user home. Use tests/upgrade.py with an authentic v2 or v3 archive. No real credentials are required.
 
 ## Source material
 

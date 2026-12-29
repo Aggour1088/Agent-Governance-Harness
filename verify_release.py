@@ -26,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, HOME=home, USERPROFILE=home)
         env.pop('AGH_TRUST_ROSTER', None)
-        for suite in ('verify', 'v3', 'v4'):
+        for suite in ('verify', 'v3', 'v4', 'outcome_cases'):
             subprocess.run([sys.executable, '-B', f'tests/{suite}.py'],
                            cwd=BASE, env=env, check=True, timeout=180)
 

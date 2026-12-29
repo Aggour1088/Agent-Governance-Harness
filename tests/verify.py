@@ -91,6 +91,8 @@ with tempfile.TemporaryDirectory() as td:
     allids={p['id'] for f in IMPACT for p in routed(impact=[f])['procedures']}
     assert allids==set(range(1,25))
     print('PASS 24 procedure reachability, risk, authority, scope and independence')
+    # The receipt fixture below edits only an unrendered local text file. UI closure is exercised in v5.py.
+    contract['impact']=['local-reversible']
     def revision():return subprocess.check_output(target+['fingerprint','report.md'],text=True).strip()
     record=dict(task='T',independent=False,policy=PIN,checks={},contract=contract)
     evidence={}
@@ -125,7 +127,7 @@ with tempfile.TemporaryDirectory() as td:
     prepare('B')
     contract['impact']=['api']
     gate('B')
-    contract['impact']=['ui']
+    contract['impact']=['local-reversible']
     gate('B',True)
     file.write_text('v3')
     prepare('CLOSE')

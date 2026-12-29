@@ -83,6 +83,13 @@ with tempfile.TemporaryDirectory() as td:
     notes(c,root,dict(approve,op='disable',version=3))
     assert not context(c,root,x)['checks']
     print('PASS context relevance, versioning, stale input, forget, regression pair, promotion and disable')
+    from outcomes import bind,verify as observe
+    contract['impact']=['behavior']
+    source.write_text('{"value":42}')
+    (root/'expected.md').write_text('Return 42')
+    (root/'artifact.json').write_text(json.dumps(dict(id='answer',kind='artifact',file='rules.txt',
+        keys=['value'],equals=42,authority='expected.md',goal='Return the agreed value')))
+    contract['outcomes']=bind(root,['artifact.json'])
     rev=fingerprint(root,['rules.txt'])
     r=dict(task='proof',checks={},independent=False,contract=contract,policy=PIN,revision=rev)
     proofs={}
@@ -93,14 +100,16 @@ with tempfile.TemporaryDirectory() as td:
         for k in keys:r['checks'][k]=dict(status='PASS',ref=stage)
         proofs[stage]=dict(task='proof',stage=stage,policy=PIN,revision=rev,source=f.name,sha256=digest(f.read_bytes()),observed=True,result='PASS',covers=keys)
         if stage=='CLOSE':
-            notes(c,root,dict(rule,id='rule2',good=good))
+            assert checkpoint(c,root,['rules.txt'],r,proofs,stage,[])
+            assert not observe(c,root,dict(task='proof',files=['rules.txt'],contract=contract))['findings']
+            notes(c,root,dict(rule,id='rule2',good=good,tags=['behavior']))
             notes(c,root,dict(approve,id='rule2'))
             assert checkpoint(c,root,['rules.txt'],r,proofs,stage,[])
             r['observations']={'members':bad}
             assert checkpoint(c,root,['rules.txt'],r,proofs,stage,[])
             r['observations']={'members':good}
         assert not checkpoint(c,root,['rules.txt'],r,proofs,stage,[])
-    request=dict(task='proof',files=['rules.txt'],evidence=[e['source'] for e in proofs.values()],claims={})
+    request=dict(task='proof',files=['rules.txt'],evidence=[e['source'] for e in proofs.values()]+['expected.md','artifact.json'],claims={})
     roster=Path(td)/'trusted.json'
     os.environ['AGH_TRUST_ROSTER']=str(roster)
     keys={r:Ed25519PrivateKey.generate() for r in ROLES}

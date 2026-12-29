@@ -57,6 +57,9 @@ def main():
     h.add_argument('phase',choices=['before','after'])
     h.add_argument('--deny',action='append',default=[])
     sub.add_parser('doctor')
+    for op in ('discover','audit','affected','bind','repair-plan','review-outcome'):
+        sub.add_parser(op)
+    sub.add_parser('verify-outcome').add_argument('--local-origin')
     for op in ('statement','attest','context','budget','memory','reconcile'):sub.add_parser(op)
     h.add_argument('--guard',action='append',default=[])
     routing=sub.add_parser('route')
@@ -94,6 +97,24 @@ def main():
         if answer: print(json.dumps(answer))
         return 0
     policy(BASE/'assets/POLICY.md')
+    if args.cmd in ('discover','audit','affected','bind','repair-plan','verify-outcome','review-outcome'):
+        import outcomes
+        if args.cmd=='discover':result=outcomes.discover(root)
+        elif args.cmd=='audit':result=outcomes.audit(root)
+        elif args.cmd=='repair-plan':result=outcomes.plan(json.load(sys.stdin))
+        elif args.cmd=='affected':result={'outcomes':outcomes.bind(root,outcomes.affected(root,json.load(sys.stdin)))}
+        elif args.cmd=='bind':result=outcomes.bind(root,json.load(sys.stdin))
+        else:
+            data=json.load(sys.stdin)
+            c=db(root)
+            try:
+                if args.cmd=='review-outcome':result=outcomes.review(c,root,data)
+                else:
+                    data['allow_local_browser']=args.local_origin
+                    result=outcomes.verify(c,root,data)
+            finally:c.close()
+        print(json.dumps(result))
+        return 2 if result.get('findings') or result.get('reviews') or result.get('skipped') else 0
     if args.cmd in ('statement','attest','context','budget','memory','reconcile'):
         import operations,attestation
         from controls import reconcile

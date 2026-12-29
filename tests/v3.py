@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as d:
     a.write_text('same')
     b.write_text('v1')
     conn=sqlite3.connect(':memory:')
-    rec=dict(task='reuse',contract=dict(intent='build',impact=['behavior'],authority='change',target=str(root)),independent=False,policy=PIN,checks={})
+    rec=dict(task='reuse',contract=dict(intent='build',impact=['local-reversible'],authority='change',target=str(root)),independent=False,policy=PIN,checks={})
     proofs={}
     def point(stage,refresh):
         rec['revision']=fingerprint(root,['a','b'])

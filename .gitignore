@@ -9,3 +9,4 @@ __pycache__/
 .agent-governance-v1/
 Governance/
 *.zip
+.agh-private/

@@ -54,7 +54,7 @@ def migration_gaps(m):
     return gaps
 
 def route(c, observed=()):
-    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','migration_plan','parallel_copy','independent_required'}:
+    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','outcomes','migration_plan','parallel_copy','independent_required'}:
         raise ValueError('Invalid routing fields')
     mode=c.get('intent')
     a=c.get('authority')
@@ -131,6 +131,15 @@ def checkpoint(db,root,files,record,proofs,stage,excluded):
     if contract.get('target')!=str(root):return ['Primary target mismatch']
     if plan['restrictions']:return plan['restrictions']
     task=record.get('task')
+    from outcomes import requirements, require_result, tables
+    tables(db)
+    extra={}
+    try:
+        specs=requirements(root,contract,files)
+        if specs and stage=='CLOSE':
+            extra=require_result(db,root,dict(task=task,contract=contract,files=files))
+    except (OSError,ValueError,KeyError,TypeError) as exc:
+        return ['OUTCOME-001: '+str(exc)]
     if stage=='CLOSE':
         from operations import context
         reminders=context(db,root,dict(contract=contract,phase=stage,bytes=0,observations=record.get('observations',{})))
@@ -212,11 +221,13 @@ def checkpoint(db,root,files,record,proofs,stage,excluded):
             else:
                 db.execute('insert into receipts3(task,step,scope,rev,seal) values(?,?,?,?,?)',(key,j,scope,rev,seal))
     if stage=='CLOSE':
-        manifest={}
+        manifest=dict(extra)
         for ck in CHECKS:
             obj=proofs[checks[ck]['ref']]
             manifest[obj['source']]=obj['sha256']
         db.execute('create table if not exists close4(task text primary key, artifacts text)')
+        existing=db.execute('select artifacts from close4 where task=?',(key,)).fetchone()
+        if existing and existing[0]!=token(manifest):return ['Changed closed evidence']
         db.execute('insert or ignore into close4 values(?,?)',(key,token(manifest)))
     db.commit()
     return []

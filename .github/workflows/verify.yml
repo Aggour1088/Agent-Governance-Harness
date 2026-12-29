@@ -20,3 +20,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -m pip install --only-binary=:all: -r requirements-verifier.txt
       - name: Validate pinned materials and run local acceptance suites
         run: '"$RUNNER_TEMP/venv/bin/python" -B verify_release.py'
+      - name: Verify role journeys in headless Chrome
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --only-binary=:all: -r requirements-browser.txt
+          "$RUNNER_TEMP/venv/bin/python" -B tests/v5.py

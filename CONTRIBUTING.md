@@ -20,3 +20,7 @@ python -B verify_release.py
 This checks the exact policy digest and all archived reference hashes. Installer fixtures use a temporary home. The three local suites exercise simulated tool events and synthetic signatures. Platform enforcement, real billing and external identity checks require independent validation.
 
 For defect reports, include a minimal redacted reproduction, the expected outcome, actual observation and platform version. Do not post sensitive details in public issues.
+
+## v5 outcome checks
+
+Install requirements-browser.txt and use Chrome or Chromium on PATH. Run python -B tests/v5.py. The test serves a disposable, synthetic browser fixture on loopback. It exercises the gate and does not certify a user's application. No screenshots or private runtime state belong in the repository.
