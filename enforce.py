@@ -20,6 +20,9 @@ def protected(p,private=False):
 
 def check_plan(root,p):
     files=p['files']
+    if 'worker_image' in p:
+        from worker import container_command
+        container_command(p['adapter'],p['worker_image'],'validate')
     need(isinstance(files,list) and files and len(files)==len(set(files)),'Exact paths required')
     need(p['root']==str(root) and type(p['expires'])==int and time.time()<p['expires'],'Wrong project or expired mandate')
     need(p['owner']==regular(root,OWNER)[0] and (root/OWNER).read_text().strip(),'Owner principles missing or changed')
@@ -119,7 +122,7 @@ def run(c,root,op,x):
         from worker import propose
         s.pop('isolated',None)
         save()
-        proposal=propose(p['adapter'],x['context'])
+        proposal=propose(p['adapter'],x['context'],p.get('worker_image'))
         preview=run(c,root,'preview',proposal)
         s['isolated']=token(preview)
         save()

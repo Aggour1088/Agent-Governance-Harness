@@ -30,5 +30,6 @@ jobs:
       - name: Verify automatic proposal isolation
         if: github.event_name == 'push'
         run: |
-          test -x /usr/bin/bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
-          python3 -I -B tests/worker.py
+          docker pull python:3.12-slim
+          image=$(docker image inspect python:3.12-slim --format '{{.Id}}')
+          python3 -I -B tests/worker.py "$image"
