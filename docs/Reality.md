@@ -6,7 +6,7 @@ Before changing a product, the host derives assertions from the owner's decision
 
 - A cooperative installation uses the v5 local checks. Include states in UI contracts to enable the new screen checks. A local CLOSE has no independent authority.
 - The external broker requires v7 plans. Use [Enforcement](Enforcement.md) for identity separation, protected destinations and the base protocol. Finish or revoke v6 mandates with the original trusted host before upgrading. Do not carry over receipts as fresh evidence. The v7 broker rejects legacy mandates. Write approvals use AGH7-WRITE.
-- For an isolated proposal on Linux, a trusted host adds an adapter argument array to the plan, then invokes worker with {"context": ...}. It launches the fixed /usr/bin command via Bubblewrap, without a shell supplied by the worker, using an empty working directory, read-only /usr, isolated namespaces and a cleared environment. The adapter reads one JSON context and emits one file/text proposal. Only its latest successful preview may reach apply, with the existing independent signature. A failed launch invalidates the previous proposal. No direct fallback. Keep /usr free of project files and secrets. Require a non-root service identity, /usr/bin/python3, /usr/bin/bwrap, working user and network namespaces and external resource limits. Only trusted, bounded-output adapters are supported. This is an offline adapter, not an automatic sandbox for existing cloud clients. Without adapter, the host must already enforce an independently isolated submission path.
+- For an isolated proposal on Linux, a trusted host adds an adapter argument array to the plan, then invokes worker with {"context": ...}. By default it launches the fixed /usr/bin command via Bubblewrap, without a shell supplied by the worker, using an empty working directory, read-only /usr, isolated namespaces and a cleared environment. The adapter reads one JSON context and emits one file/text proposal. Only its latest successful preview may reach apply, with the existing independent signature. A failed launch invalidates the previous proposal. No direct fallback. Keep /usr free of project files and secrets. Require a non-root service identity, /usr/bin/python3, /usr/bin/bwrap, working user and network namespaces and external resource limits. Only trusted, bounded-output adapters are supported. This is an offline adapter, not an automatic sandbox for existing cloud clients. Without adapter, the host must already enforce an independently isolated submission path.
 
 ## Observed UI contract
 
@@ -28,7 +28,7 @@ The browser observes sampled states and completed automation clicks. It does not
 
 ## Independent observations
 
-The trusted plan includes assertions keyed by stable claim ID. Require an independent test for every task. UI also requires build identity and review. Data and performance impacts require their own measurements when routable. Add explicit permission, persisted-state, code and other claims where relevant. For example
+Required test and review assertions must expect true. The trusted plan includes assertions keyed by stable claim ID. Require an independent test for every task. UI also requires build identity and review. Data and performance impacts require their own measurements when routable. Add explicit permission, persisted-state, code and other claims where relevant. For example
 
 ```json
 {

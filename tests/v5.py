@@ -90,6 +90,7 @@ with tempfile.TemporaryDirectory() as d:
             assert not report['findings'] and report['traces'][0]['clicks']==1,report
     valid=html('A12')
     run_ui(valid+'<input required>', 'Unexpected')
+    run_ui(valid.replace('<button','<a href="#"').replace('</button>','</a>'),'Unexpected')
     run_ui(valid.replace('Continue','Delete'), 'label mismatch')
     run_ui(valid.replace(' hidden>', '>'),'already visible')
     run_ui(valid.replace('id="result"', 'id="result" style="opacity:0"'),'Invisible result')

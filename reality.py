@@ -61,8 +61,10 @@ def validate(plan,specs):
         else:
             require(set(rule)=={'kind','subject','equals'},'Exact expected result required')
             token(rule['equals'])
-            if kind=='test':
-                require(rule['equals'] is True,'A required test must pass')
+            if kind in ('test','review'):
+                require(rule['equals'] is True,'Required test or review must pass')
+            if kind=='build':
+                require(text(rule['equals']),'Require an explicit expected build identity')
     require('test' in kinds,'No independent test')
     if ui:require({'build','review'}<=kinds,'UI needs served build and semantic review evidence')
     if 'performance' in plan['contract']['impact']:require('performance' in kinds,'Performance evidence required')

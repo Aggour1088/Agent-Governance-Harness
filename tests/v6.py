@@ -86,6 +86,12 @@ with tempfile.TemporaryDirectory() as d:
     step.update(action='APPROVE_OR_EDIT',click='button')
     facts['human']=True
     check_plan(root,u)
+    for field,value in [('review',False),('build','')]:
+        u['assertions'][field]['equals']=value
+        try:check_plan(root,u)
+        except ValueError as exc:assert 'must pass' in str(exc) or 'build identity' in str(exc)
+        else:raise AssertionError('Bad acceptance target')
+        u['assertions'][field]['equals']=True if field=='review' else 'app'
     call('apply',edit,'No active')
     call('open',dict(a,proofs={}),'A1')
     call('open',a)
