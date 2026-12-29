@@ -6,11 +6,11 @@ from pathlib import Path
 PROBE="""
 import sys,os,socket
 if os.geteuid()==0 or os.path.exists('/work/.git') or os.listdir('/tmp'):
-    raise SystemExit(2)
+    raise SystemExit('Unsafe identity or unexpected mount')
 if any(name not in ('lo',) for i,name in socket.if_nameindex()):
-    raise SystemExit(2)
+    raise SystemExit('Unexpected network interface')
 for path in ('/work','/usr'):
-    if os.access(path,os.W_OK): raise SystemExit(2)
+    if os.access(path,os.W_OK): raise SystemExit('Writable system path '+path)
 os.execv(sys.argv[1],sys.argv[1:])
 """
 

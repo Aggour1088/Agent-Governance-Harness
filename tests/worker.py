@@ -2,7 +2,10 @@
 import sys,os,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from worker import propose
+from worker import propose,command
+import subprocess
+probe=subprocess.run(command(['/usr/bin/true']),cwd='/',env={'PATH':'/usr/bin'})
+assert probe.returncode==0,probe.returncode
 adapter="""import os,json,sys,socket
 msg=json.load(sys.stdin)
 assert 'SECRET_TEST' not in os.environ and not os.path.exists(msg['private'])
