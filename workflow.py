@@ -54,7 +54,7 @@ def migration_gaps(m):
     return gaps
 
 def route(c, observed=()):
-    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','outcomes','migration_plan','parallel_copy','independent_required'}:
+    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','outcomes','migration_plan','parallel_copy','independent_required','enforcement'}:
         raise ValueError('Invalid routing fields')
     mode=c.get('intent')
     a=c.get('authority')

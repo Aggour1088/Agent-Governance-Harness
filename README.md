@@ -1,4 +1,8 @@
-# Agent Governance Harness v5
+# Agent Governance Harness v6
+
+[Prevent unauthorized writes and handoff](docs/Enforcement.md) · [Host protocol test](tests/v6.py)
+
+Version 6 adds a separate POSIX broker and optional proposal-only hooks. Enforcement requires a protected host and destination. Local installation does not grant or prove isolation.
 
 A local, experimental outcome-first governance toolkit for coding agents. The 24-procedure index resolves focused instructions on demand. A project-scoped SQLite journal tracks checkpoints, guarded operations, reservations, decisions and selected regression rules.
 

@@ -55,6 +55,7 @@ def main():
     h=sub.add_parser('hook')
     h.add_argument('host',choices=EVENTS)
     h.add_argument('phase',choices=['before','after'])
+    h.add_argument('--proposal-only',action='store_true')
     h.add_argument('--deny',action='append',default=[])
     sub.add_parser('doctor')
     for op in ('discover','audit','affected','bind','repair-plan','review-outcome'):
@@ -79,6 +80,10 @@ def main():
             s.add_argument('--phase',choices=['A','B','CLOSE'],default='CLOSE')
         s.add_argument('files',nargs='+')
     args=p.parse_args()
+    if args.cmd=='hook' and args.proposal_only and args.phase=='before':
+        # No payload, event spelling, writable config or project DB can opt a tool in.
+        print(json.dumps(response(args.host,'Proposal-only session. Return the proposed change to the trusted host.')))
+        return 0
     root=Path(args.root).resolve(strict=True)
     if BASE.name=='Governance' or (BASE/'binding.json').exists():
         binding=json.loads((BASE/'binding.json').read_text(encoding='utf8'))

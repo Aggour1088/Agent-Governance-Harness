@@ -24,3 +24,6 @@ jobs:
         run: |
           "$RUNNER_TEMP/venv/bin/python" -m pip install --only-binary=:all: -r requirements-browser.txt
           "$RUNNER_TEMP/venv/bin/python" -B tests/v5.py
+      - name: Verify separate worker identity on disposable files
+        if: github.event_name == 'push'
+        run: python3 -I -B tests/isolation.py
