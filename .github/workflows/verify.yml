@@ -27,3 +27,8 @@ jobs:
       - name: Verify separate worker identity on disposable files
         if: github.event_name == 'push'
         run: python3 -I -B tests/isolation.py
+      - name: Verify automatic proposal isolation
+        if: github.event_name == 'push'
+        run: |
+          test -x /usr/bin/bwrap || (sudo apt-get update && sudo apt-get install -y bubblewrap)
+          python3 -I -B tests/worker.py

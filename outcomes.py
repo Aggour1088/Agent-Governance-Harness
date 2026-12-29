@@ -185,7 +185,7 @@ def verify(db,root,x):
         task_key=token([str(root),x['task']])
         if db.execute('select 1 from receipts3 where task=? and step=2',(task_key,)).fetchone():
             raise ValueError('Closed run. Use a new regression task.')
-    report=dict(findings=[],proof={},reviews=[],clearance=False)
+    report=dict(findings=[],proof={},reviews=[],clearance=False,limits=x.get('limits',{}),measured={})
     with db:db.execute('delete from outcomes5 where id=?',(key,))
     for path,s in specs.items():
         report['proof'][path]=source(root,path)
@@ -193,6 +193,7 @@ def verify(db,root,x):
         if s['kind']=='artifact':
             data=load(root,s['file'])
             for name in s.get('keys',[]):data=data[name]
+            report['measured'][path]=token(data)
             if token(data)!=token(s['equals']):
                 report['findings'].append(dict(code='consistency',path=path,classification='observed'))
         else:

@@ -2,7 +2,7 @@
 import base64, json, os, sys, time, stat, secrets
 from pathlib import Path
 if __name__ == '__main__':sys.path.insert(0,str(Path(__file__).resolve().parent))
-import attestation, outcomes
+import attestation, outcomes, reality
 from workflow import token, regular, checkpoint, fingerprint, route, PIN
 from engine import BASE, policy, digest
 from recovery import replace
@@ -55,6 +55,7 @@ def check_plan(root,p):
                 need(expected in ('APPROVE_OR_EDIT','CONFIRM_FACT','AUTOMATE') and step['action']==expected,'Avoidable prompt or missing human decision')
             n=p['max_clicks'][s['id']]
             need(type(n)==int and 0<=sum('click' in step for step in s['steps'])<=n,'Interaction budget exceeded')
+    reality.validate(p,specs)
     return specs
 
 def trusted():
@@ -87,10 +88,11 @@ def run(c,root,op,x):
         p=x['plan']
         check_plan(root,p)
         need(p['baseline']==fingerprint(root,p['files']),'Stale initial revision')
-        s=dict(plan=p,nonce=secrets.token_hex(24),roster=token(roster),rev=p['baseline'],count=0,phase='A')
+        s=dict(version=7,plan=p,nonce=secrets.token_hex(24),roster=token(roster),rev=p['baseline'],count=0,phase='A')
     else:
         need(row,'No active mandate')
         s=json.loads(row[0])
+        need(s.get('version')==7,'Reconcile old mandate first')
         p=s['plan']
     specs=check_plan(root,p)
     files=p['files']
@@ -112,6 +114,16 @@ def run(c,root,op,x):
         return dict(status='SCOPED',request=request,mandate=contract['enforcement'])
     if op=='status':
         return dict(phase=s['phase'],request=request,revision=rev,writes=s['count'],remaining=p['max_writes']-s['count'])
+    if op=='worker':
+        need(s['phase'] in ('A','B') and s['count']<p['max_writes'],'Frozen or over budget')
+        from worker import propose
+        s.pop('isolated',None)
+        save()
+        proposal=propose(p['adapter'],x['context'])
+        preview=run(c,root,'preview',proposal)
+        s['isolated']=token(preview)
+        save()
+        return dict(proposal=proposal,preview=preview)
     if op in ('preview','apply'):
         need(s['phase'] in ('A','B') and s['count']<p['max_writes'],'Frozen or over budget')
         need(set(x)==({'file','text'} if op=='preview' else {'file','text','approval'}),'Unexpected proposal fields')
@@ -126,9 +138,10 @@ def run(c,root,op,x):
                 actual=json.loads(data)
                 for k in spec.get('keys',[]):actual=actual[k]
                 need(token(actual)==token(spec['equals']),'Predicted outcome mismatch')
-        proposal=dict(domain='AGH6-WRITE',mandate=contract['enforcement'],revision=rev,
+        proposal=dict(domain='AGH7-WRITE',mandate=contract['enforcement'],revision=rev,
                       sequence=s['count']+1,path=f,before=digest(old),after=digest(data))
         if op=='preview':return proposal
+        if 'adapter' in p:need(s.get('isolated')==token(proposal),'Isolated proposal required')
         a=x['approval']
         who=roster[a['principal']]
         need(who['role']=='preflight' and type(a['expires'])==int and time.time()<a['expires']<=min(time.time()+900,p['expires']),'Missing or expired independent approval')
@@ -150,11 +163,24 @@ def run(c,root,op,x):
     if op in ('observe','review'):
         need(s['phase']=='B','Current B required')
         if op=='observe':
+            request['limits']=p.get('max_clicks',{})
             request['allow_local_browser']=x.get('origin')
             return outcomes.verify(c,root,request)
         return outcomes.review(c,root,dict(request,review=x['review']))
+    def current():
+        proofs=outcomes.require_result(c,root,request)
+        report=json.loads(c.execute('select report from outcomes5 where id=?',(outcomes.identity(root,request),)).fetchone()[0])
+        return reality.challenge(p,request,rev,dict(report,closed_proof=proofs))
+    if op=='challenge':
+        need(s['phase']=='B','Current B required')
+        return current()
     if op in ('B','freeze'):
-        if op=='freeze':need(s['phase']=='B','Current B required')
+        if op=='freeze':
+            need(s['phase']=='B','Current B required')
+            challenge=current()
+            need('sample' in x,'Independent sample required')
+            reality.verify_sample(challenge,x['sample'],roster,p['expires'])
+            s['sample']=x['sample']
         else:need(s['phase']!='FROZEN','Frozen')
         gate('B' if op=='B' else 'CLOSE')
         s['phase']='B' if op=='B' else 'FROZEN'
@@ -162,7 +188,7 @@ def run(c,root,op,x):
         return dict(status=s['phase'],delivered=False)
     need(s['phase']=='FROZEN','No frozen candidate')
     request['evidence']=x['evidence']
-    outcomes.require_result(c,root,request)
+    request['measurement']=reality.verify_sample(current(),s['sample'],roster,p['expires'])
     if op=='statement':return attestation.statement(c,root,request)
     need(op=='deliver','Unknown operation')
     request['claims']=x['claims']
@@ -171,6 +197,7 @@ def run(c,root,op,x):
     need(fingerprint(root,files)==rev and attestation.statement(c,root,request)==verified['statement'],'Delivery drift')
     need(all(digest(base64.b64decode(payload[f]))==regular(root,f)[0] for f in files),'Payload drift')
     check_plan(root,p)
+    need(request['measurement']==reality.verify_sample(current(),s['sample'],trusted(),p['expires']),'Evidence drift')
     with c:c.execute('delete from enforcement6')
     return dict(status='VERIFIED_HANDOFF',statement=verified['statement'],files=payload)
 

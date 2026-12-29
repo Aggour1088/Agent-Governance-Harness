@@ -4,9 +4,14 @@ import os
 import shutil
 import uuid
 from engine import digest
+from reality import surface, validate_ui
 
 def exercise(root,s,path,report):
     from playwright.sync_api import sync_playwright, Error
+    strict='states' in s
+    if strict:validate_ui(s)
+    trace=dict(path=path,clicks=0,states=[])
+    report.setdefault('traces',[]).append(trace)
     url=urlsplit(s['entry'])
     if url.scheme!='http' or url.hostname!='127.0.0.1' or not url.port or url.username or url.password:
         raise ValueError('Use an explicitly authorized IPv4 loopback HTTP origin')
@@ -36,7 +41,14 @@ def exercise(root,s,path,report):
             page=ctx.new_page()
             page.set_default_timeout(2500)
             def capture(n):
+                if strict and type(n)==int:
+                    surface(page,s['states'][n])
                 blob=page.screenshot(full_page=True,animations='disabled',timeout=5000)
+                if strict and type(n)==int:
+                    role()
+                    surface(page,s['states'][n])
+                if type(n)==int:
+                    trace['states'].append(dict(index=n,frame=digest(blob)))
                 shot=folder/(str(n)+'.png')
                 shot.write_bytes(blob)
                 report['proof'][shot.relative_to(root).as_posix()]=digest(blob)
@@ -61,8 +73,16 @@ def exercise(root,s,path,report):
                     if 'click' in step:
                         button=visible(step['click'])
                         require(button.is_enabled(),'blocked action')
+                        if strict:
+                            surface(page,s['states'][n-1])
+                            require(button.inner_text().strip()==step['label'],'Action label mismatch')
+                            require(button.evaluate('e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight}'),'Action requires searching or scrolling')
+                            prior=page.locator(step['selector'])
+                            require(not prior.is_visible() or prior.inner_text().strip()!=step['equals'],'Result already visible before action')
                         button.click()
+                        trace['clicks']+=1
                     loc=visible(step['selector'])
+                    if strict:require(loc.evaluate('e=>e.checkVisibility({opacityProperty:true})'),'Invisible result')
                     if step.get('same_as'):
                         require(loc.inner_text().strip()==seen[step['same_as']],'cross-screen mismatch')
                     require(loc.inner_text().strip()==step['equals'],'unexpected visible result')
@@ -72,6 +92,8 @@ def exercise(root,s,path,report):
                     role()
                     capture(n)
                 role()
+                if strict:
+                    require(trace['clicks']<=report.get('limits',{}).get(s['id'],len(s['steps'])),'Observed interaction budget exceeded')
             except (Error,ValueError,KeyError) as exc:
                 reason=str(exc) if isinstance(exc,ValueError) else 'unavailable control, navigation or capture'
                 report['findings'].append(dict(path=path,step=n,reason=reason,classification='observed',

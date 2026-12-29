@@ -16,7 +16,9 @@ def statement(db,root,x):
     if not evidence or set(evidence)&set(x['files']):raise ValueError('Missing separate proof')
     if not db.execute('select 1 from close4 where task=? and artifacts=?',(key,token(evidence))).fetchone():
         raise ValueError('Evidence differs from closed observations')
-    return dict(version=4,task=key,policy=PIN,revision=rev,history=token(rows),evidence=evidence)
+    data=dict(version=4,task=key,policy=PIN,revision=rev,history=token(rows),evidence=evidence)
+    if 'measurement' in x:data.update(version=7,measurement=x['measurement'])
+    return data
 
 def verify(db,root,x):
     try:

@@ -1,4 +1,6 @@
-# Agent Governance Harness v6
+# Agent Governance Harness v7
+
+[REALITY-001 and the v7 protocol](docs/Reality.md) · Measured UI states, signed observations and optional isolated offline proposals.
 
 [Prevent unauthorized writes and handoff](docs/Enforcement.md) · [Host protocol test](tests/v6.py)
 

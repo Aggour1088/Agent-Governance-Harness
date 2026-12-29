@@ -1,4 +1,6 @@
 # ENFORCE-001 • Prevent unauthorized writes and handoff
+**v7 hosts must also follow [REALITY-001](Reality.md).** Use challenge after successful observation and review. Pass the independent sample to freeze. An adapter-bound plan also requires worker before apply.
+
 
 This is an experimental, host-operated control plane for one authoritative POSIX project. Use it only with an independent host. A local AGENTS.md, a client hook or a green local CLOSE cannot confer authority. Installation alone leaves enforcement **unverified**.
 

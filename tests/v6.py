@@ -50,6 +50,9 @@ with tempfile.TemporaryDirectory() as d:
     p=dict(root=str(root),task='first',contract=contract,expires=now+600,files=files,max_writes=1,
         baseline=fingerprint(root,files),owner=digest(owner.read_bytes()),dependencies={model.name:digest(model.read_bytes())},
         pattern=model.name,prepared='derived value',decision='none',next='display',rationale='approved formula')
+    p['assertions']={'works':dict(kind='test',subject='Calculate answer',equals=True),
+        'access':dict(kind='permission',subject='Visitor cannot edit',equals=False),
+        'latency':dict(kind='performance',subject='Fixture latency',unit='ms',max=100)}
     record=dict(checks={})
     proofs={}
     a=dict(evidence('A'),plan=p)
@@ -63,9 +66,10 @@ with tempfile.TemporaryDirectory() as d:
     ui=root/'page.html'
     ui.write_text('<button>Next</button>')
     (root/'ui.json').write_text(json.dumps(dict(id='task',goal='See work',kind='ui',role='Staff',role_selector='#role',
-        entry='http://127.0.0.1:9000/',steps=[dict(click='button',selector='#next',equals='Work')],authority=model.name)))
+        entry='http://127.0.0.1:9000/',steps=[dict(click='button',label='Next',selector='#next',equals='Work')],
+        states=[dict(controls=['button'],visible={'#start':'Ready'}),dict(controls=[],visible={})],authority=model.name)))
     facts=dict(human=False,rule=True,known=True,authorized=True,external=False,needed=True,conflict=False)
-    step=dict(facts=facts,action='CONFIRM_FACT')
+    step=dict(facts=facts,action='CONFIRM_FACT',state=0,fact='#start')
     u=dict(p,files=['page.html'],decisions={'task':[step]},max_clicks={'task':0},
         contract=dict(contract,impact=['ui'],outcomes=bind(root,['ui.json'])))
     for reason in ['Avoidable','Interaction']:
@@ -74,6 +78,13 @@ with tempfile.TemporaryDirectory() as d:
         else:raise AssertionError('UI bypass')
         step['action']='AUTOMATE'
     u['max_clicks']['task']=1
+    u['assertions']=dict(p['assertions'],build=dict(kind='build',subject='Site',equals='app'),
+                         review=dict(kind='review',subject='First journey',equals=True))
+    try:check_plan(root,u)
+    except ValueError as exc:assert 'Decision and interaction' in str(exc)
+    else:raise AssertionError('Automation required a click')
+    step.update(action='APPROVE_OR_EDIT',click='button')
+    facts['human']=True
     check_plan(root,u)
     call('apply',edit,'No active')
     call('open',dict(a,proofs={}),'A1')
@@ -107,10 +118,28 @@ with tempfile.TemporaryDirectory() as d:
     close=evidence('CLOSE')
     call('freeze',close,'Outcome run missing')
     assert not call('observe',{})['findings']
-    call('freeze',close)
+    call('freeze',close,'Independent sample')
+    challenge=call('challenge',{})
+    def sample(role='tester',**changes):
+        values=dict(works=True,access=False,latency=dict(value=81,unit='ms'))
+        values.update(changes)
+        v=dict(principal=role,issued=now,expires=now+290,values=values)
+        return dict(v,signature=enc(keys[role].sign(canonical(dict(challenge=challenge,**v)))))
+    call('freeze',dict(close,sample=sample('implementer')),'Independent observer')
+    call('freeze',dict(close,sample=sample(works=False)),'Contradicted')
+    call('freeze',dict(close,sample=sample(access=True)),'Contradicted')
+    call('freeze',dict(close,sample=sample(extra=True)),'undeclared')
+    call('freeze',dict(close,sample=sample(latency=dict(value=1,unit='s'))),'unit mismatch')
+    call('freeze',dict(close,sample=sample(latency=dict(value=101,unit='ms'))),'Exceeded')
+    stale=sample()
+    assert not call('observe',{})['findings']
+    call('freeze',dict(close,sample=stale),'signature mismatch')
+    challenge=call('challenge',{})
+    call('freeze',dict(close,sample=sample()))
     call('preview',dict(file=source.name,text='{}'),'Frozen')
     req=dict(evidence=['A.txt','B.txt','CLOSE.txt','contract.json','model.md'])
     statement=call('statement',req)
+    assert statement['version']==7 and statement['measurement']
     req['claims']={}
     call('deliver',req,'implementer')
     for role in ('implementer','tester','reviewer'):
@@ -123,4 +152,9 @@ with tempfile.TemporaryDirectory() as d:
     (root/'B.txt').write_bytes(orig)
     assert call('deliver',req)['files']=={source.name:enc(source.read_bytes())}
     call('deliver',req,'No active')
+    p.update(task='isolated',adapter=['/usr/bin/false'],baseline=fingerprint(root,files))
+    call('open',dict(evidence('A'),plan=p))
+    call('worker',dict(context={}),'HOLD')
+    call('apply',dict(edit,text='{"value":42,"other":1}'),'Isolated proposal required')
+    call('revoke',{})
     print('PASS trusted broker: pre-write holds, exact bytes, drift, independent review, freeze, proof and single-use delivery')
