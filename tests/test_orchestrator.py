@@ -31,16 +31,16 @@ class Dispatch(unittest.TestCase):
         return o.run_task('Fix heading', self.root, runner=runner, **kw)
 
     def test_no_false_success(self):
-        for reply in [('ok','REJECT'), ('unsupported',''), ('ok',''), ('ok','APPROVE')]:
-            r = self.dispatch(('ok','draft'), reply)
+        for replies in [[('ok','REJECT')], [('unsupported','')]*2, [('ok','')]*1, [('ok','APPROVE')]]:
+            r = self.dispatch(('ok','draft'), *replies)
             self.assertEqual(r['status'], 'pending_review')
             self.assertFalse(r['clearance'])
 
     def test_retry_review_only(self):
-        first = self.dispatch(('ok','draft'), ('rate_limited',''))
+        first = self.dispatch(('ok','draft'), ('rate_limited',''), ('error',''))
         final = self.dispatch(('ok', PASS), resume=first['id'])
         self.assertEqual(final['status'], 'reviewed_proposal')
-        self.assertEqual([a for a,_,_ in self.calls], ['claude','codex','codex'])
+        self.assertEqual([a for a,_,_ in self.calls], ['claude','antigravity','codex','antigravity'])
         self.assertIn('Fix heading', self.calls[-1][1])
         self.assertIn('draft', self.calls[-1][1])
 
@@ -59,6 +59,23 @@ class Dispatch(unittest.TestCase):
         r = self.dispatch(('ok','bad'), ('ok', REJECT), ('ok','corrected'), ('ok', PASS))
         self.assertIn('missing heading', self.calls[2][1])
         self.assertEqual(r['primary_output'], 'corrected')
+        self.assertEqual(r['status'], 'reviewed_proposal')
+
+    def test_reviewer_fallback(self):
+        r = self.dispatch(('rate_limited',''), ('rate_limited',''), ('ok','draft'))
+        self.assertEqual(r['status'], 'pending_review')
+        later = self.dispatch(('ok', PASS), resume=r['id'], exclude=['claude'])
+        self.assertEqual((later['primary'], later['reviewer'], later['lead']),
+                         ('codex', 'antigravity', 'claude'))
+        self.assertEqual(later['status'], 'reviewed_proposal')
+
+    def test_evidence_list(self):
+        for evidence, expected in ([['seen line 1'], 'approve'], [[], None], [['', 'x'], None]):
+            self.assertEqual(o.verdict(json.dumps(dict(verdict='approve', findings=[],
+                                                       evidence=evidence))), expected)
+
+    def test_fenced_review(self):
+        r = self.dispatch(('ok','draft'), ('ok', '```json\n'+PASS+'\n```'))
         self.assertEqual(r['status'], 'reviewed_proposal')
 
     def test_stop(self):
@@ -95,32 +112,191 @@ class Dispatch(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.dispatch(resume=r['id'])
 
-    def test_auth_and_read_only_adapters(self):
+    def adapter(self, name, stream, tools=()):
         import agent_cli as cli
-        auth = {'codex':'Logged in using ChatGPT',
-                'antigravity':'Signed in as fixture\nPlan: Google AI Pro',
+        line = {'codex':'Logged in using ChatGPT',
+                'antigravity':'Signed in as fixture (Google OAuth).',
                 'claude':json.dumps(dict(loggedIn=True, authMethod='claude.ai',
-                                         subscriptionType='max', apiProvider='firstParty'))}
-        for name, line in auth.items():
-            self.assertTrue(cli.authenticated(name,line))
-            self.assertFalse(cli.authenticated(name,'not logged in'))
-            def fake(cmd, root, message, timeout):
-                if not message:
-                    return 0,line,''
-                self.assertNotIn('hello',cmd)
-                if name=='codex':
-                    self.assertEqual(cmd[cmd.index('--sandbox')+1],'read-only')
-                    self.assertNotIn('--skip-git-repo-check',cmd)
-                    Path(cmd[cmd.index('-o')+1]).write_text('yes')
-                    return 0,'',''
-                if name=='claude':
-                    self.assertEqual(cmd[cmd.index('--tools')+1],'')
-                    return 0,'{"subtype":"success","is_error":false,"result":"yes"}',''
-                self.assertIn('plan',cmd)
+                                         subscriptionType='pro', apiProvider='firstParty'))}[name]
+        def fake(cmd, cwd, message, timeout):
+            if cmd[1:3] == ['debug','models']:
+                return 0,'{"models":[{"slug":"fixture","tool_mode":"code_mode_only"}]}',''
+            if not message:
+                return 0,line,''
+            self.assertNotIn('hello',cmd)
+            self.assertNotEqual(Path(cwd).resolve(), self.root)
+            if name=='codex':
+                self.assertEqual(cmd[cmd.index('--sandbox')+1],'read-only')
+                self.assertIn('--ignore-user-config',cmd)
+                Path(cmd[cmd.index('-o')+1]).write_text('yes')
+            if name=='claude':
+                self.assertIn('--safe-mode',cmd)
+                self.assertEqual(cmd[cmd.index('--tools')+1],'')
+            if name=='antigravity':
+                settings = json.loads(Path(cmd[cmd.index('--settings')+1]).read_text())
+                self.assertFalse(settings['useG1Credits'])
+                self.assertIn('mcp(*)', settings['permissions']['deny'])
                 self.assertEqual(json.loads(message)['message']['content'],'hello')
-                return 0,'{"event":"result","result":{"response":"yes"}}',''
-            with patch.object(cli.shutil,'which',return_value=sys.executable), patch.object(cli,'run',fake):
-                self.assertEqual(cli.invoke_cli(name,'hello',self.root,30), ('ok','yes'))
+            return 0,'\n'.join(map(json.dumps,stream)),''
+        with patch.object(cli.shutil,'which',return_value=sys.executable), patch.object(cli,'run',fake), \
+                patch.object(cli,'executable',return_value=sys.executable), \
+                patch.object(cli,'codex_surface',return_value=set(tools)):
+            return cli.invoke_cli(name,'hello',self.root,30)
+
+    def test_auth(self):
+        import agent_cli as cli
+        for name in o.ORDER:
+            self.assertFalse(cli.authenticated(name,'not logged in'))
+        self.assertFalse(cli.authenticated('claude',json.dumps(dict(loggedIn=True,
+            authMethod='api_key', subscriptionType='max', apiProvider='firstParty'))))
+
+    def test_adapters_accept_confined_runs(self):
+        streams = dict(codex=[dict(type='item.completed',item=dict(type='agent_message'))],
+            claude=[dict(type='system',subtype='init',tools=[],mcp_servers=[],apiKeySource='none'),
+                    dict(type='result',subtype='success',is_error=False,result='yes')],
+            antigravity=[dict(event='step_update',step_update=dict(step_type='tool',step_index=1,
+                              tool_name='read_file',state='ERROR')),
+                         dict(event='result',result=dict(status='SUCCESS',response='yes'))])
+        for name, stream in streams.items():
+            self.assertEqual(self.adapter(name,stream), ('ok','yes'), name)
+
+    def test_adapters_refuse_unconfined_runs(self):
+        result = dict(type='result',subtype='success',is_error=False,result='yes')
+        for init in (dict(tools=['Bash'],mcp_servers=[],apiKeySource='none'),
+                     dict(tools=[],mcp_servers=[],apiKeySource='ANTHROPIC_API_KEY')):
+            self.assertEqual(self.adapter('claude',[dict(init,type='system',subtype='init'),result])[0],
+                             'isolation_unavailable')
+        self.assertEqual(self.adapter('codex',[],tools={'exec'})[0], 'isolation_unavailable')
+        self.assertEqual(self.adapter('codex',[dict(type='item.completed',
+            item=dict(type='mcp_tool_call'))])[0], 'permission_restricted')
+        self.assertEqual(self.adapter('antigravity',[dict(event='step_update',step_update=dict(
+            step_type='tool',step_index=1,tool_name='schedule',state='DONE')),
+            dict(event='result',result=dict(status='SUCCESS',response='yes'))])[0],
+            'permission_restricted')
+
+    def test_structured_limit_despite_warnings(self):
+        import agent_cli as cli
+        stream = json.dumps(dict(type='turn.failed', error=dict(message="You've hit your usage limit.")))
+        def fake(cmd, cwd, message, timeout):
+            if cmd[1:3] == ['debug','models']:
+                return 0,'{"models":[{"slug":"fixture"}]}',''
+            return (0,'Logged in using ChatGPT','') if not message else (1,stream,'ERROR skill failed to load')
+        with patch.object(cli,'run',fake), patch.object(cli,'executable',return_value=sys.executable), \
+                patch.object(cli,'codex_surface',return_value=set()):
+            self.assertEqual(cli.invoke_cli('codex','hello',self.root,30), ('rate_limited',''))
+
+    def test_unfence(self):
+        import agent_cli as cli
+        for text in ('{"a":1}', '```json\n{"a":1}\n```', 'Here it is:\n```json\n{"a":1}\n```\nDone.',
+                     'Result: {"a":1}'):
+            self.assertEqual(json.loads(cli.unfence(text)), {'a':1}, text)
+        with self.assertRaises(ValueError):
+            json.loads(cli.unfence('{"a":1} or {"a":2}?'))
+
+    def test_offered_tools(self):
+        import agent_cli as cli
+        body = dict(tools=[], input=[dict(tools=[dict(name='functions',tools=[dict(name='exec')])])])
+        self.assertEqual(cli.offered_tools(body), {'functions','exec'})
+
+    def automate(self, plan, *replies, status='PASS', tests=None):
+        import auto
+        checks = lambda *keys: dict((k, dict(status=status if k[0]!='A' else 'PASS',
+                                              observation='fixture '+k)) for k in keys)
+        answers = [('ok', json.dumps(dict(plan, checks=checks(*['A%d'%i for i in range(1,7)])))),
+                   *replies,
+                   ('ok', json.dumps(dict(checks=checks(*[p+str(i) for p in ('B','CLOSE')
+                                                          for i in range(1,7)]))))]
+        stream = iter(answers)
+        def runner(agent, prompt, workspace, timeout, read_only):
+            self.calls.append((agent, prompt, read_only))
+            return next(stream)
+        if tests:
+            (self.root/'tests').mkdir()
+            (self.root/'tests/test_it.py').write_text(tests)
+        return auto.ask('Fix the heading', self.root, runner=runner)
+
+    CHANGE = dict(intent='change', files=['heading.txt'], impact=['local-reversible'])
+
+    def test_plain_request(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        r = self.automate(self.CHANGE, ('ok','{"heading.txt":"new"}'), ('ok',PASS))
+        self.assertEqual(r['status'], 'pending_attestation', r.get('issues'))
+        self.assertFalse(r['clearance'])
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'new')
+        self.assertNotEqual(r['verifier'], r['primary'])
+
+    def test_plain_request_unverified(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        r = self.automate(self.CHANGE, ('ok','{"heading.txt":"new"}'), ('ok',PASS), status='UNVERIFIED')
+        self.assertEqual(r['status'], 'pending_evidence')
+        self.assertTrue(r['issues'])
+
+    def test_failed_tests_restore(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        r = self.automate(self.CHANGE, ('ok','{"heading.txt":"new"}'), ('ok',PASS), tests=
+            'import pathlib, unittest\nclass T(unittest.TestCase):\n    def test(self):\n'
+            '        self.assertEqual(pathlib.Path("heading.txt").read_text(), "old")\n')
+        self.assertEqual(r['status'], 'rolled_back')
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'old')
+
+    def test_instruction_files_are_context_only(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        (self.root/'AGENTS.md').write_text('Keep it short.')
+        r = self.automate(dict(self.CHANGE, files=['heading.txt','AGENTS.md']),
+                          ('ok','{"heading.txt":"new"}'), ('ok',PASS))
+        self.assertEqual(r['status'], 'pending_attestation', r.get('issues'))
+
+    def test_line_endings_preserved(self):
+        (self.root/'heading.txt').write_bytes(b'old\r\nkeep\r\n')
+        r = self.automate(self.CHANGE, ('ok', json.dumps({'heading.txt':'new\nkeep\n'})), ('ok',PASS))
+        self.assertEqual(r['status'], 'pending_attestation', r.get('issues'))
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'new\r\nkeep\r\n')
+
+    def test_verifier_unavailable_then_continue(self):
+        import auto
+        (self.root/'heading.txt').write_bytes(b'old')
+        ok = dict((k+str(i), dict(status='PASS', observation='fixture')) for k in ('A','B','CLOSE')
+                  for i in range(1,7))
+        replies = iter([('ok', json.dumps(dict(self.CHANGE, checks=ok))),
+                        ('ok','{"heading.txt":"new"}'), ('ok',PASS),
+                        ('rate_limited',''), ('rate_limited','')])
+        first = auto.ask('Fix the heading', self.root, runner=lambda *a: next(replies))
+        self.assertEqual(first['status'], 'pending_evidence')
+        self.assertIn('not yet inspected', first['issues'][0])
+        def later(*args):
+            return 'ok', json.dumps(dict(checks=ok))
+        done = auto.proceed(self.root, runner=later)
+        self.assertEqual(done['status'], 'pending_attestation', done.get('issues'))
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'new')
+
+    def test_existing_failure_is_not_blamed_on_change(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        r = self.automate(self.CHANGE, ('ok','{"heading.txt":"new"}'), ('ok',PASS), tests=
+            'import unittest\nclass T(unittest.TestCase):\n    def test(self): self.fail()\n')
+        self.assertNotEqual(r['status'], 'rolled_back')
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'new')
+
+    def test_secrets_are_not_offered(self):
+        import auto
+        for name in ('.env', '.env.local', 'key.pem', 'config/credentials.json', 'app.py'):
+            (self.root/name).parent.mkdir(exist_ok=True)
+            (self.root/name).write_text('x')
+        self.assertEqual(auto.inventory(self.root, 'fix'), ['app.py'])
+
+    def test_high_impact_stays_proposal(self):
+        (self.root/'heading.txt').write_bytes(b'old')
+        r = self.automate(dict(self.CHANGE, impact=['money']), ('ok','draft'), ('ok',PASS))
+        self.assertEqual(r['status'], 'reviewed_proposal')
+        self.assertIn('governance', r['withheld'])
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'old')
+
+    def test_continue_after_interruption(self):
+        import auto
+        prior = self.dispatch(('ok','draft'), ('timeout',''))
+        self.assertEqual(prior['status'], 'reconcile')
+        def runner(*args):
+            return 'ok', PASS
+        self.assertEqual(auto.proceed(self.root, runner=runner)['status'], 'reviewed_proposal')
 
     def package(self):
         (self.root/'heading.txt').write_bytes(b'old')
@@ -153,7 +329,7 @@ class Dispatch(unittest.TestCase):
 
     def test_scope_drift(self):
         pkg = self.package()
-        r = self.dispatch(('ok','{"heading.txt":"new"}'),('rate_limited',''),package=pkg)
+        r = self.dispatch(('ok','{"heading.txt":"new"}'),('error',''),package=pkg)
         (self.root/'heading.txt').write_text('user edit')
         with self.assertRaises(ValueError):
             self.dispatch(resume=r['id'], package=pkg)

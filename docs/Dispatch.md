@@ -1,14 +1,47 @@
-# Optional CLI dispatch from VS Code
+# Daily use from VS Code
 
-Keep a trusted **full checkout** outside the target. Run Python 3.12 from the project terminal, replacing HARNESS with that checkout path. A single copied Python file in the journal directory is insufficient. This host uses the original policy, project database, workflow and recovery modules. The project installer and hooks stay offline.
+**Ctrl+Shift+P, Tasks: Run Task, Harness: Ask**, then describe the work in one sentence. Use **Harness: Continue** after a quota pause or interruption, and **Harness: Status** to inspect without a model call. You never prepare JSON.
+
+The equivalent command from a full checkout, with HARNESS replaced by its path:
 
 ```powershell
-python -I -B "HARNESS/orchestrator.py" --task "Review the heading change and propose a fix"
+python -I -B "HARNESS/orchestrator.py" --ask "Fix the spelling mistake in the README"
+python -I -B "HARNESS/orchestrator.py" --continue
 ```
 
-With a task alone the output is a **proposal**. It does not modify the project or certify delivery. Claude has priority, then Antigravity CLI in plan mode, then Codex. Codex normally reviews. Claude reviews Codex. A rejected candidate gets one repair attempt. A vendor unavailable in this invocation is skipped through the rest of it. To conserve a known exhausted quota use e.g. `--exclude claude`. Select one proposing agent with `--agent codex`. A VS Code panel alone does not install a CLI. No extension session is taken over.
+## What one request does
 
-Only use trusted workspaces and providers authorized to receive the task and source. All providers receive the task and may receive prior proposals, feedback and scoped file contents. Never include secrets. CLI calls consume account quotas. A reduced child environment and account status checks cannot establish a billing guarantee. Disable overage and automatic credit purchases at the account before use. The configured CLIs, authentication stores, hooks and external tools are part of the trust boundary. Read-only CLI options are defense in depth, not OS isolation. For mandatory host isolation use the [protected broker](Enforcement.md). This optional local mode must not be used to substitute for it.
+1. Picks the files and has the first available provider assess checks A1 to A6 from real facts: instructions, branch, uncommitted changes, file contents and the test result before any change. An unsupported check stays unverified and stops before writing.
+2. Gets replacement text, then approval from a different provider.
+3. Writes only the chosen existing files through the recovery journal, keeping line endings.
+4. Runs the project's declared tests (`verify_release.py`, `npm test` or `tests/test*.py`, preferring the project's `.venv`). If tests that passed before now fail, the originals are restored.
+5. Has a provider other than the author assess B1 to B6 and CLOSE1 to CLOSE6 from the actual diff and test output.
+
+The best automatic outcome is `pending_attestation`: applied and checked, **not certified**. `completed` still requires distinct role signatures from a trusted operator. Evidence is written to `.agent-evidence/` in the project and excluded from git.
+
+A request stays a reviewed **proposal** with no file changes when it needs new or deleted files, has no identifiable existing target, touches its own verification files, or carries an impact that governance says needs more than local review. That includes behavior and defect fixes without a registered [approved outcome](Outcomes.md), UI, API, money, identity, security and production work.
+
+Project tests execute the reviewed change on your machine with a reduced environment. This is not a sandbox. Use trusted projects only.
+
+## Providers, leadership and failover
+
+Claude leads, then Antigravity, then Codex. Every request and continuation starts from Claude again, so leadership returns at the next safe checkpoint once it is available. A rate limit, sign-in failure or failed confinement check moves to the next provider. Any other provider may review, never the author. Timeouts are not transferred automatically. There is no background polling.
+
+## Worker confinement
+
+Workers run in an empty temporary folder and receive project text as data.
+
+| Provider | Control | Checked |
+| --- | --- | --- |
+| Claude | `--safe-mode`, no tools, strict MCP config | Each run: no tools, no MCP servers, no API key source |
+| Codex | User config ignored, features off, restricted model catalog | Before each run: a loopback stand-in for the model records the offered tools. After: no tool item executed |
+| Antigravity | Strict permissions, deny rules for commands, files, URLs and MCP; `useG1Credits` off | After each run: no tool other than search and step notes executed |
+
+Antigravity still lists tools that its permission rules cannot name, such as sub-agents and schedules. Their use is detected after the fact, not prevented.
+
+Sign-in must be a subscription: Codex through ChatGPT, Claude `claude.ai` Max or Pro, Antigravity through Google OAuth with no cloud project or API provider configured. API key variables are not passed to workers. Antigravity does not report its plan name, so the tier is not verified; credit spending is turned off per session. These checks cannot establish a billing guarantee. Keep overage and automatic credit purchases disabled on each account.
+
+Only use providers authorized to receive the task and source. Never include secrets. Read-only CLI options are defense in depth, not OS isolation. For mandatory host isolation use the [protected broker](Enforcement.md). The project database stores task content and output in plaintext outside source control.
 
 ## Applying an authorized change
 
@@ -20,10 +53,8 @@ A trusted host can supply `--package ABSOLUTE_EXTERNAL_JSON_PATH` along with the
 
 The caller authorizes sending those files and applying reviewed replacements by supplying the package. CLI agents propose text. The local host checks A, inspects the scoped fingerprint, requires a structured second-provider approval, rechecks A and applies only the reviewed replacements using the recovery journal. Remote actions, creates, deletes and protected changes are outside this mode. Modification remains pending until observed. The package and signing authority must remain outside agent control.
 
-## Resume
+## Lower-level commands
 
-Use `--status` to see the latest local record and `--resume ID` instead of `--task` in the same project. Include the same package option for a change. Pending review retries only review. A blocked request retries from Claude at the next invocation. There is no background polling. Supply updated cumulative B and CLOSE observations on resume and use the existing outcome checks where required. If claims are absent the task remains pending. Never invent evidence. Rechecking a completed task revalidates evidence and claims. Completion is a local workflow status only. It never grants deployment clearance.
+`--task` makes a proposal or, with `--package`, applies a change. `--resume ID` continues it and `--reconciled ID` acknowledges an interruption after you have inspected processes, files and the recovery journal. An interrupted write is never replayed. `--exclude` and `--agent` restrict providers. Exit 0 means reviewed, applied or completed for `--ask` and `--continue`; `--task` returns 0 only for completed. Exit 2 is outstanding work and 3 is a hold.
 
-Exit 0 for a completed task, 2 for a proposal or outstanding work and 3 for invalid input or a hold. Status inspection and reconciliation commands return 0 on success. Timeouts stop automatic transfer. After an interruption inspect processes, files and journal first. Only once prior execution is stopped and effects reconciled, use `--reconciled ID`. An interrupted apply is never replayed. Inspect the recovery journal and start a fresh scoped task if necessary. The lock coordinates participating processes using the same canonical root and user home. It cannot stop unrelated editors. The project database stores task content and output in plaintext outside source control. Restrict access accordingly.
-
-The release suite uses simulated CLI replies, disposable project files and synthetic signing identities. Live account support, tool confinement, billing and Windows behavior need separate local validation.
+The release suite uses simulated CLI replies, disposable files and synthetic signing identities. Live account behavior needs separate local validation.

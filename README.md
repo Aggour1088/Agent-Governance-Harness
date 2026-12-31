@@ -1,6 +1,6 @@
 # Agent Governance Harness v7
 
-[VS Code CLI dispatch and resumption](docs/Dispatch.md) · Optional subscription CLI proposals and evidence-gated edits from the full checkout.
+[Ask in plain language from VS Code](docs/Dispatch.md) · Optional subscription CLI workflow with reviewed, locally verified edits from the full checkout.
 
 [REALITY-001 and the v7 protocol](docs/Reality.md) · Measured UI states, signed observations and optional isolated offline proposals.
 

@@ -24,7 +24,8 @@ def main():
         raise SystemExit('Invalid procedure set')
     print('PASS policy v22, 127 reference fingerprints, 24 procedures', flush=True)
     with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, HOME=home, USERPROFILE=home)
+        home = str(Path(home).resolve())
+        env = dict(os.environ, HOME=home, USERPROFILE=home, TEMP=home, TMP=home)
         env.pop('AGH_TRUST_ROSTER', None)
         suites=['verify','v3','v4','outcome_cases','test_orchestrator']
         if os.name=='posix':suites.append('v6')
