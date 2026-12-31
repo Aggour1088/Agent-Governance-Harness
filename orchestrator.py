@@ -2,8 +2,8 @@
 
 Roles:
 - claude: Permanent lead agent (Claude Max subscription)
-- codex: Primary independent reviewer (ChatGPT Plus subscription)
-- antigravity: Fallback executor and testing agent (Google AI Pro subscription)
+- codex: Primary independent reviewer & alternative executor (ChatGPT Plus subscription)
+- antigravity: Temporary lead when Claude is unavailable, and fallback executor/tester (Google AI Pro)
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RATE_LIMIT_RE = re.compile(r"hit your.*limit|usage limit|rate_limit|quota exceeded|429", re.I)
+AUTH_FAIL_RE = re.compile(r"not logged in|unauthorized|invalid_api_key|authentication failed|401", re.I)
+PERM_RE = re.compile(r"permission denied|not allowed|sandbox.*blocked|403", re.I)
 API_KEY_VARS = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
 
 
@@ -29,21 +31,38 @@ def isolated_env() -> dict[str, str]:
     return env
 
 
-def is_rate_limited(output: str) -> bool:
-    return bool(RATE_LIMIT_RE.search(output or ""))
+def classify_failure(output: str, returncode: int) -> str:
+    """Distinguish usage limits, auth failures, permission restrictions, and execution errors."""
+    if RATE_LIMIT_RE.search(output or ""):
+        return "rate_limited"
+    if AUTH_FAIL_RE.search(output or ""):
+        return "auth_failure"
+    if PERM_RE.search(output or ""):
+        return "permission_restricted"
+    if returncode != 0:
+        return "error"
+    return "ok"
 
 
-def invoke_cli(agent: str, prompt: str, workspace: Path, timeout: int) -> tuple[str, str]:
-    """Run claude or codex CLI with isolated env and bounded timeout.
-
-    Returns (status, output) where status is 'ok', 'rate_limited', 'timeout', or 'error'.
-    """
+def invoke_cli(
+    agent: str,
+    prompt: str,
+    workspace: Path,
+    timeout: int,
+    read_only: bool = False,
+) -> tuple[str, str]:
+    """Run claude or codex CLI with isolated env, bounded timeout, and technical read-only enforcement."""
     if agent == "claude":
         cmd = ["claude", "-p", prompt]
+        if read_only:
+            cmd.extend(["--disallowedTools", "Edit,Write,Bash"])
     elif agent == "codex":
-        cmd = ["codex", "exec", "--skip-git-repo-check", prompt]
+        cmd = ["codex", "exec", "--skip-git-repo-check"]
+        if read_only:
+            cmd.extend(["--sandbox", "read-only"])
+        cmd.append(prompt)
     else:
-        raise ValueError(f"Unsupported CLI agent: {agent}")
+        return "unsupported", f"Unsupported CLI agent: {agent}"
 
     try:
         proc = subprocess.run(
@@ -55,15 +74,12 @@ def invoke_cli(agent: str, prompt: str, workspace: Path, timeout: int) -> tuple[
             timeout=timeout,
         )
         out = (proc.stdout or "") + (proc.stderr or "")
-        if is_rate_limited(out):
-            return "rate_limited", out
-        if proc.returncode != 0:
-            return "error", out
-        return "ok", out
+        status = classify_failure(out, proc.returncode)
+        return status, out
     except subprocess.TimeoutExpired:
-        return "timeout", f"TIMEOUT after {timeout}s"
+        return "timeout", f"TIMEOUT after {timeout}s (process terminated)"
     except FileNotFoundError as exc:
-        return "error", str(exc)
+        return "unsupported", str(exc)
 
 
 def run_task(
@@ -74,18 +90,18 @@ def run_task(
     timeout: int = 120,
     runner=invoke_cli,
 ) -> dict:
-    """Execute task with lockfile protection, failover, and mandatory independent review."""
+    """Execute task with atomic lockfile, failover, durable state, and mandatory independent review."""
     harness_dir.mkdir(parents=True, exist_ok=True)
     lock_file = harness_dir / "workspace.lock"
     state_file = harness_dir / "task-state.json"
 
-    if lock_file.exists():
-        raise RuntimeError(f"BLOCKED: Workspace lock active at {lock_file}")
+    try:
+        fd = os.open(str(lock_file), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"pid": os.getpid(), "workspace": str(workspace)}))
+    except FileExistsError:
+        raise RuntimeError(f"BLOCKED: Concurrent execution prevented; lock active at {lock_file}")
 
-    lock_file.write_text(
-        json.dumps({"pid": os.getpid(), "workspace": str(workspace)}),
-        encoding="utf-8",
-    )
     try:
         candidates = ["claude", "codex"] if agent == "auto" else [agent]
         primary = None
@@ -93,22 +109,23 @@ def run_task(
         reasons: list[str] = []
 
         for cand in candidates:
-            status, out = runner(cand, task, workspace, timeout)
+            status, out = runner(cand, task, workspace, timeout, False)
             if status == "ok":
                 primary = cand
                 primary_out = out
                 break
             reasons.append(f"{cand}:{status}")
 
-        review_status = "skipped"
+        review_status = "pending_review"
         review_out = ""
         if primary:
             reviewer = "codex" if primary == "claude" else "claude"
             rev_status, rev_out = runner(
                 reviewer,
-                f"Review this output for correctness and governance compliance (read-only):\n{primary_out}",
+                f"Independently review this work against acceptance criteria (read-only):\n{primary_out}",
                 workspace,
                 timeout,
+                True,
             )
             review_status = f"{rev_status}({reviewer})"
             review_out = rev_out
@@ -137,10 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--agent", default="auto", choices=("auto", "claude", "codex"))
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--workspace", default=os.getcwd())
-    parser.add_argument(
-        "--harness-dir",
-        default=str(Path.home() / ".agent-governance-v1"),
-    )
+    parser.add_argument("--harness-dir", default=str(Path.home() / ".agent-governance-v1"))
     args = parser.parse_args(argv)
 
     res = run_task(
