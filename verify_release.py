@@ -26,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, HOME=home, USERPROFILE=home)
         env.pop('AGH_TRUST_ROSTER', None)
-        suites=['verify','v3','v4','outcome_cases']
+        suites=['verify','v3','v4','outcome_cases','test_orchestrator']
         if os.name=='posix':suites.append('v6')
         for suite in suites:
             subprocess.run([sys.executable, '-B', f'tests/{suite}.py'],

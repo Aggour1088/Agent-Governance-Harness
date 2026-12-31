@@ -1,5 +1,7 @@
 # Agent Governance Harness v7
 
+[VS Code CLI dispatch and resumption](docs/Dispatch.md) · Optional subscription CLI proposals and evidence-gated edits from the full checkout.
+
 [REALITY-001 and the v7 protocol](docs/Reality.md) · Measured UI states, signed observations and optional isolated offline proposals.
 
 [Prevent unauthorized writes and handoff](docs/Enforcement.md) · [Host protocol test](tests/v6.py)
