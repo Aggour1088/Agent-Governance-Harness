@@ -283,6 +283,14 @@ class Dispatch(unittest.TestCase):
             (self.root/name).write_text('x')
         self.assertEqual(auto.inventory(self.root, 'fix'), ['app.py'])
 
+    def test_read_only_never_writes(self):
+        import auto
+        (self.root/'heading.txt').write_bytes(b'old')
+        replies = iter([('ok','{"heading.txt":"new"}'), ('ok',PASS)])
+        r = auto.ask('Check the heading', self.root, runner=lambda *a: next(replies), read_only=True)
+        self.assertEqual(r['status'], 'reviewed_proposal')
+        self.assertEqual((self.root/'heading.txt').read_bytes(), b'old')
+
     def test_high_impact_stays_proposal(self):
         (self.root/'heading.txt').write_bytes(b'old')
         r = self.automate(dict(self.CHANGE, impact=['money']), ('ok','draft'), ('ok',PASS))

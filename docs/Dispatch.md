@@ -7,6 +7,7 @@ The equivalent command from a full checkout, with HARNESS replaced by its path:
 ```powershell
 python -I -B "HARNESS/orchestrator.py" --ask "Fix the spelling mistake in the README"
 python -I -B "HARNESS/orchestrator.py" --continue
+python -I -B "HARNESS/orchestrator.py" --ask "Double-check calc.py" --read-only
 ```
 
 ## What one request does

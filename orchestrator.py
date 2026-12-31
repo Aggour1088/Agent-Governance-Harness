@@ -333,6 +333,7 @@ def main():
     group.add_argument('--status',action='store_true')
     group.add_argument('--reconciled',help='Confirm previous processes stopped and effects reconciled')
     p.add_argument('--workspace',type=Path,default=Path.cwd())
+    p.add_argument('--read-only', action='store_true', help='With --ask: review only, never write')
     p.add_argument('--agent',choices=['auto',*ORDER],default='auto')
     p.add_argument('--exclude',choices=ORDER,action='append',default=[])
     p.add_argument('--timeout',type=int,default=900)
@@ -341,7 +342,9 @@ def main():
     try:
         if args.ask is not None or args.proceed:
             import auto
-            return auto.main(args.ask, args.workspace, timeout=args.timeout, exclude=args.exclude)
+            extra = dict(read_only=True) if args.read_only and args.ask is not None else {}
+            return auto.main(args.ask, args.workspace, timeout=args.timeout, exclude=args.exclude,
+                             **extra)
         if args.status or args.reconciled:
             print(json.dumps(inspect_task(args.workspace,args.reconciled),indent=2))
             return 0

@@ -243,7 +243,7 @@ def usable(root, names, listed):
     return chosen[:20]
 
 
-def prepare(root, request, runner, timeout, excluded):
+def prepare(root, request, runner, timeout, excluded, read_only=False):
     """Return (package or None, reference files, reason changes were withheld)."""
     names = inventory(root, request)
     observed = facts(root, request, names)
@@ -251,6 +251,8 @@ def prepare(root, request, runner, timeout, excluded):
     if len(offered) != len(names) or sum((root/n).stat().st_size for n in names) > 40000:
         _, picked = consult(runner, root, SELECT, observed, timeout, excluded)
         offered = usable(root, picked.get('files'), set(names))
+    if read_only:  # no package means nothing can be written
+        return None, offered, ''
     # Observed before any write, so an existing failure is not blamed on the change.
     observed['tests_before_change'] = execute(root, command(root), timeout)
     author, plan = consult(runner, root, PREFLIGHT, dict(observed, checks=definitions('A'),
@@ -332,14 +334,14 @@ def originals(root, state, package):
     return {name: base64.b64decode(old).decode('utf8') for name, old, _ in rows if old}
 
 
-def ask(request, workspace, *, runner=invoke_cli, timeout=900, exclude=()):
+def ask(request, workspace, *, runner=invoke_cli, timeout=900, exclude=(), read_only=False):
     root, excluded = workspace.resolve(strict=True), set(exclude)
     if not request or not request.strip():
         raise Hold('Describe the work in one sentence.')
     prior = o.inspect_task(root, None)
     if prior.get('status') in ('executing', 'reviewing', 'applying', 'reconcile'):
         raise Hold('An earlier task was interrupted. Run Harness: Continue first.')
-    package, files, withheld = prepare(root, request, runner, timeout, excluded)
+    package, files, withheld = prepare(root, request, runner, timeout, excluded, read_only)
     path = journal(root)/(package['record']['task']+'.json') if package else None
     if package:
         store(path, package)
