@@ -15,13 +15,26 @@ Known gaps, from the last session:
 - No model choice by task, no quota known before it runs out, no certification signer.
 - Never tried: Claude delegating to the others; Codex under the new confinement; continuation from Codex or Antigravity (Antigravity headless stopped on a command permission).
 
+Audit session, 1 Jan 2027 (no program changed):
+- Owner's main worry: not sure the agents actually adopt the Harness. Rejected per-tool gates as not easy, strategic or sustainable. Asked for the whole Harness to be read first; done.
+- Cause found: the global instruction files did not tell agents to use the Harness, no project folder checked on this computer had it, and the curriculum repo had only version 1 (policy text, no stages).
+- Done on the owner's order: version 7 installed in `Aggour1088/curriculum-intelligence` for Claude, Codex and Gemini, without hooks or guard, published after independent readings; decision 13 in the owner's register updated first; a Harness section added to the three global files (previous copies in `~/.agent-governance-v1/backups-2027-01-01-harness-rule`).
+- `Governance/binding.json` is per folder and ignored by git there. Each new clone runs install.py once.
+- Real sessions given an ordinary one-line request that never named the Harness: Codex and Claude each recorded A, B and CLOSE in order. With no command tool Claude first edited and then reported it; the rule now says stop, and on repeat it stopped. Antigravity started stage A but ran out of the 5 minutes allowed, so it is not proven.
+- Measured on that request: about 3 minutes with a record, about 20 seconds without.
+- Trial in a throwaway project: Claude, Codex and Gemini installs share one Governance folder. Caught: skipped stage B, change after a check, behavior change with no approved outcome, wrong measured result. Not caught: editing before stage A; writes through the terminal when the guard is on.
+- The optional guard, fed simulated Claude events, refused a legitimate edit with an absolute path and blocked the edit after it. Do not enable it for Claude as is.
+- Suites passed on Windows: verify, v3, v4, outcome_cases, test_orchestrator (41). Not run: v5, v6, isolation, worker, upgrade. No real agent session was run with the Harness installed.
+- Worktree conflict settled: the owner's rules win over the Harness in the global files and in the curriculum repo.
+
 Earlier detail: `~/.agent-governance-v1/integration-2026-12-31/CURRENT_HANDOFF.md`.
 
 ## Next step
-Audit against real use: ask the owner what went wrong or felt tiring since starting, check the gaps above, then propose at most three changes, ranked by benefit to him, each in one plain sentence with its cost. Include what should be removed or simplified.
+Watch the next real curriculum tasks: check the recorded stages against what each agent claims, and the time added. Then decide with the owner about a lighter path for very small edits and about other projects. Complete one Antigravity run with more time.
 
 ## Where
 `C:\AGGOUR\Agent-Harness`, branch main. Keep this folder and GitHub identical: commit and push approved work, this file included.
 
 ## Waiting for the owner
-Approval of any proposed change.
+- Drive C is almost full (about 0.4 GB free); deleting anything needs the owner's choice.
+- Which other projects should get the Harness, after the curriculum results.
