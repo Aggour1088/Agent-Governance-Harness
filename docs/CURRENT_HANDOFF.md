@@ -42,5 +42,5 @@ Watch the next real curriculum tasks: check the recorded stages against what eac
 `C:\AGGOUR\Agent-Harness`, branch main. Keep this folder and GitHub identical: commit and push approved work, this file included.
 
 ## Waiting for the owner
-- Drive C: five approved items deleted, about 5 GB free. The large ministry books folder in Downloads was compared with the owner's Drive by name and size, not content: 2,920 of 2,953 files are there, 33 (2.2 GB) are not in original form. List: `~/.agent-governance-v1/moe-missing-from-drive-2027-01-01.txt`. Proposed: delete the local copies that are on Drive, keep the 33. Not approved yet; delete nothing before the owner says so.
+- Drive C: five approved items deleted, about 20 GB free now. The large ministry books folder in Downloads was compared with the owner's Drive by name and size, not content: 2,920 of 2,953 files are there, 33 (2.2 GB) are not in original form. List: `~/.agent-governance-v1/moe-missing-from-drive-2027-01-01.txt`. With the owner's approval the 2,920 local copies that are on Drive were deleted and the 33 kept in place. Deleted list: `~/.agent-governance-v1/moe-deleted-local-2027-01-01.json`. Nothing waits here.
 - Which other projects should get the Harness, after the curriculum results.
