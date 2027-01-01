@@ -1,4 +1,6 @@
-# Agent Governance Harness v7
+# Agent Governance Harness v9
+
+Version 9 separates owner-authorized cooperative recording from protected execution clearance. An explicit `record_only` contract can record honestly classified production work through A, B and CLOSE, including the v8 live outcome check. Risk labels and required verification remain visible; guarded writers and enforced hosts refuse this mode. Existing execution contracts retain their restrictions. See [cooperative recording](docs/Runtime.md#cooperative-recording-without-execution-clearance).
 
 [Ask in plain language from VS Code](docs/Dispatch.md) · Optional subscription CLI workflow with reviewed, locally verified edits from the full checkout.
 

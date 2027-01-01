@@ -153,7 +153,7 @@ def main():
     if args.cmd=='route':
         contract=json.load(sys.stdin)
         result=route(contract)
-        if result['mode']=='scoped-change' and contract.get('target')!=str(root):
+        if result['mode'] in ('scoped-change','record-only') and contract.get('target')!=str(root):
             result['restrictions'].append('Primary target mismatch')
             result['mode']='read-only'
         if args.focus is not None and not args.phase:raise ValueError('Focus requires a phase')

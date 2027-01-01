@@ -6,9 +6,12 @@ from install import install,BASE,digest
 import recovery
 with tempfile.TemporaryDirectory() as d,zipfile.ZipFile(sys.argv[1]) as z:
     os.environ['HOME']=os.environ['USERPROFILE']=d
-    root=Path(d)/'project'
+    root=Path(d).resolve()/'project'
     root.mkdir()
-    meta=json.loads((BASE/('assets/v7.json' if 'reality.py' in z.namelist() else 'assets/v6.json' if 'docs/Enforcement.md' in z.namelist() else 'assets/v5.json' if 'outcomes.py' in z.namelist() else 'assets/v4.json' if 'operations.py' in z.namelist() else 'assets/v3.json' if 'controls.py' in z.namelist() else 'assets/v2.json')).read_bytes())
+    version = next((n for n in range(8, 1, -1)
+                    if f'<!-- owner-governance-runtime-v{n} -->' in z.read('install.py').decode()), None)
+    assert version is not None, 'Unknown prior installer'
+    meta=json.loads((BASE/f'assets/v{version}.json').read_bytes())
     files={}
     for name,h in meta['hashes'].items():
         data=z.read(name)

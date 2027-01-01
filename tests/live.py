@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as d:
     contract_file(entry)
     files=['page.tsx']
     record=dict(task='test',independent=False,policy=PIN,checks={},changes={'page.tsx':'modify'},contract=dict(
-        intent='fix',authority='change',target=str(root),impact=['ui'],outcomes=bind(root,['flow.json'])))
+        intent='fix',authority='production',target=str(root),impact=['ui','production'],record_only=True,outcomes=bind(root,['flow.json'])))
     evidence={}
     x=dict(task='test',contract=record['contract'],files=files)
     assert not check('A')

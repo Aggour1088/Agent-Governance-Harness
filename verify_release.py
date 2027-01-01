@@ -27,7 +27,7 @@ def main():
         home = str(Path(home).resolve())
         env = dict(os.environ, HOME=home, USERPROFILE=home, TEMP=home, TMP=home)
         env.pop('AGH_TRUST_ROSTER', None)
-        suites=['verify','v3','v4','outcome_cases','live','test_orchestrator']
+        suites=['verify','v3','v4','outcome_cases','recording','live','test_orchestrator']
         if os.name=='posix':suites.append('v6')
         for suite in suites:
             subprocess.run([sys.executable, '-B', f'tests/{suite}.py'],

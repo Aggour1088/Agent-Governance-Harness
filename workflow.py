@@ -54,14 +54,14 @@ def migration_gaps(m):
     return gaps
 
 def route(c, observed=()):
-    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','outcomes','migration_plan','parallel_copy','independent_required','enforcement'}:
+    if not isinstance(c,dict) or set(c)-{'intent','authority','impact','target','assignments','outcomes','migration_plan','parallel_copy','independent_required','enforcement','record_only'}:
         raise ValueError('Invalid routing fields')
     mode=c.get('intent')
     a=c.get('authority')
     impact=c.get('impact')
     if mode not in MODES or a not in MODES.values() or not isinstance(impact,list) or not all(isinstance(x,str) and x in IMPACT for x in impact):
         raise ValueError('Unknown intent, authority or impact')
-    if any(type(c.get(k,False)) is not bool for k in ('parallel_copy','independent_required')):
+    if any(type(c.get(k,False)) is not bool for k in ('parallel_copy','independent_required','record_only')):
         raise ValueError('Invalid control flag')
     flags=set(impact)
     paths=[path for item in c.get('assignments',[]) for path in item.get('writes',[])]
@@ -86,10 +86,15 @@ def route(c, observed=()):
     if a!=need and not (need=='read' and a in ('change','production')) and need!='advice':
         hold.append('Missing matching authority')
     if c.get('parallel_copy'):hold.append('Use the single authoritative target')
+    record_only=c.get('record_only',False)
+    if record_only and 'enforcement' in c:
+        hold.append('Record-only cannot be used by an enforced host')
+    verification=[]
     if write and (track in ('critical','enhanced') or c.get('independent_required')):
-        hold.append('Requires external trusted verification before clearance')
-    return dict(track=track,mode='read-only' if not write or hold else 'scoped-change',
-                restrictions=hold,authorization_granted=False,
+        verification.append('Requires external trusted verification before clearance')
+        if not record_only:hold.extend(verification)
+    return dict(track=track,mode='read-only' if not write or hold else 'record-only' if record_only else 'scoped-change',
+                restrictions=hold,verification_required=verification,authorization_granted=False,
                 procedures=[{'id':r['id']} for r in catalog() if r['id'] in ids])
 
 def regular(root,name):
