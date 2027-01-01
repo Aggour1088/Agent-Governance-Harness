@@ -130,6 +130,52 @@ def load(root,path):
     if digest(raw)!=sha:raise ValueError('Source changed')
     return json.loads(raw)
 
+def is_live(s):
+    return s['kind']=='ui' and str(s.get('entry','')).startswith('https://')
+
+def published(root):
+    """The commit this folder is on, only if the remote branch is on it too. Reads files, no network."""
+    git=root/'.git'
+    head=(git/'HEAD').read_text(encoding='utf8').strip()
+    if not head.startswith('ref: refs/heads/'):raise ValueError('Live check needs a published branch')
+    name=head[16:]
+    def commit(ref):
+        p=git/ref
+        if p.is_file():return p.read_text(encoding='utf8').strip()
+        packed=git/'packed-refs'
+        for line in packed.read_text(encoding='utf8').splitlines() if packed.is_file() else []:
+            if line.endswith(' '+ref):return line.split()[0]
+        raise ValueError('Live check needs a published branch')
+    here=commit('refs/heads/'+name)
+    if here!=commit('refs/remotes/origin/'+name):raise ValueError('Publish before the live check')
+    return here
+
+def observe_live(root,s,path,x,report):
+    """Compare what the agent saw on the live site with the contract. A declaration, not an attestation."""
+    name=(x.get('live') or {}).get(path)
+    if not name:raise ValueError('Live observation required')
+    if name in x['files'] or name in (path,s['authority']):raise ValueError('Separate live observation required')
+    doc=load(root,name)
+    if doc.get('entry')!=s['entry']:raise ValueError('Observation of another entry')
+    if doc.get('commit')!=published(root):raise ValueError('Observation of another release')
+    states=doc.get('states')
+    if not isinstance(states,list) or len(states)!=len(s['steps'])+1:raise ValueError('One live state on entry and one after each step required')
+    if not isinstance(doc.get('problems'),list):raise ValueError('List the problems seen, or an empty list')
+    captures=[v.get('capture') for v in states]
+    if len(set(captures))!=len(captures) or set(captures)&{name,path,s['authority'],*x['files']}:raise ValueError('One separate capture per live state required')
+    def found(n,reason):
+        report['findings'].append(dict(path=path,step=n,reason=reason,classification='observed',code='journey'))
+    seen={}
+    for n,state in enumerate(states):
+        report['proof'][state['capture']]=source(root,state['capture'])
+        step=s['steps'][n-1] if n else {}
+        want=step['equals'] if n else s['role']
+        if state.get('text')!=want:found(n,'unexpected visible result' if n else 'role mismatch')
+        if step.get('same_as') and state.get('text')!=seen.get(step['same_as']):found(n,'cross-screen mismatch')
+        if 'remember' in step:seen[step['remember']]=state.get('text')
+    for reason in doc['problems']:found(None,str(reason))
+    report['proof'][name]=source(root,name)
+
 def spec(root,path):
     data=load(root,path)
     if not all(isinstance(data.get(k),str) and data[k].strip() for k in ('goal','id','authority')):
@@ -140,6 +186,10 @@ def spec(root,path):
         if type(data.get('width',1280))!=int or not 280<=data.get('width',1280)<=2400:raise ValueError('Invalid viewport')
         if not data.get('steps') or not data.get('role') or not data.get('role_selector') or not data.get('entry'):
             raise ValueError('Incomplete journey')
+        if is_live(data):
+            from urllib.parse import urlsplit
+            url=urlsplit(data['entry'])
+            if not url.hostname or url.username or url.password:raise ValueError('Invalid live entry')
         for step in data['steps']:
             if not step.get('selector') or not step.get('equals'):raise ValueError('Missing visible expected result')
     elif data['kind']=='artifact':
@@ -196,6 +246,7 @@ def verify(db,root,x):
             report['measured'][path]=token(data)
             if token(data)!=token(s['equals']):
                 report['findings'].append(dict(code='consistency',path=path,classification='observed'))
+        elif is_live(s):observe_live(root,s,path,x,report)
         else:
             from urllib.parse import urlsplit
             parsed=urlsplit(s['entry'])

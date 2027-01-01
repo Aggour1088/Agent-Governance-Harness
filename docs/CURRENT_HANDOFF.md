@@ -27,6 +27,12 @@ Audit session, 1 Jan 2027 (no program changed):
 - Suites passed on Windows: verify, v3, v4, outcome_cases, test_orchestrator (41). Not run: v5, v6, isolation, worker, upgrade. No real agent session was run with the Harness installed.
 - Worktree conflict settled: the owner's rules win over the Harness in the global files and in the curriculum repo.
 
+Version 8, 1 Jan 2027, on the owner's order ("all work on production as I said, and fewer reviews to save the limit"):
+- A journey with an https entry is verified from what the agent saw on the live site after publishing. No local server is run. CLOSE still holds without that look, before the commit is on the remote branch, or with any fault listed. It is the agent's own declaration.
+- Installed block: one reading per change at most; a second agent only for stored data, sign-in, money, deletion or what cannot be rolled back. The policy is read once in a session, its checklist at closure.
+- Installer: v7 to v8 with --upgrade, also for a project shared by several hosts. v7 manifest kept in assets/v7.json.
+- Suites passed on Windows: verify, v3, v4, outcome_cases, live, hosts, upgrade from v7. test_orchestrator was not seen to finish. Not run: v5, v6, isolation, worker. Nobody else read this change.
+
 Earlier detail: `~/.agent-governance-v1/integration-2026-12-31/CURRENT_HANDOFF.md`.
 
 ## Next step

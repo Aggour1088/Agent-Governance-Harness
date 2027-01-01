@@ -27,7 +27,20 @@ The approved requirement is a separate nonempty project-relative file. Contracts
 
 The artifact file must be in scope and valid JSON. The optional keys traverse an object or list. Equality compares canonical JSON, including array order. UI and workflow changes require at least one rendered journey. For non-UI behavior, use an observable JSON artifact produced by the real operation. Do not write expected data into the observed artifact. If unsupported, hold this assurance and use a separate trusted verifier. A local reversible text-only edit or explanatory question does not need a journey unless a registered dependency applies.
 
+## Production as the only place of work
+
+Use this where the owner's rules forbid a local copy. Give the ui contract an https entry on the live site. Order of work: A, the change, B, publish, open the live site, verify-outcome, CLOSE. The helper opens no browser and uses no network here. The agent looks with its own browser tool, changes no live data, and writes what it saw.
+
+```json
+{"entry":"https://example.com/app/?view=models","commit":"FULL_COMMIT_SHA","problems":[],"states":[{"text":"Operator","capture":".private/harness/t1/0.txt"},{"text":"A12","capture":".private/harness/t1/1.txt"}]}
+```
+
+One state on entry, whose text is the visible text of role_selector, then one after each step. A capture is a picture or the page text taken at that state. List every fault seen in problems. Send verify-outcome the usual task, contract and files plus live, a map from the contract path to this file. The folder's commit must already be on its remote branch. A different text, a listed problem or an unpublished commit holds CLOSE: mend or roll back, publish, refresh B and look again. The live look is the review of the screen, so no second review-outcome is needed. It remains the agent's own declaration and proves no independence. The owner's order for the change is the approval of its journey.
+
 ## Run and review
+
+These steps concern a local entry.
+
 
 - Feed a list of affected file paths to affected. Copy the returned outcomes map into contract.outcomes before A. For additional paths to approved contract documents use bind with a JSON array of contract paths and merge its result. Freeze the map for the task. Never disable a regression by changing its registration. Do not place the contract or its authority in the edited target list. Use a separate authorized decision to revise the baseline.
 - Run A, implement the approved change, then run B. For verify-outcome send the exact task, contract and files used by the gate. Include --local-origin http://127.0.0.1:8080 only for a trusted and explicitly authorized local primary application, safe synthetic data and read-only interactions. Never start a substitute application. The optional browser needs Playwright and Chrome or Chromium on PATH. The runner opens a fresh session and checks visible role text. It does not authenticate the role or prove the server is serving the intended build. Verify those separately. External origins, sessions requiring login, complex inputs, mutation requests and production operations are not supported. A method filter cannot guarantee that a GET or script has no side effects. Do not run against untrusted applications.

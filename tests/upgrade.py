@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as d,zipfile.ZipFile(sys.argv[1]) as z:
     os.environ['HOME']=os.environ['USERPROFILE']=d
     root=Path(d)/'project'
     root.mkdir()
-    meta=json.loads((BASE/('assets/v6.json' if 'docs/Enforcement.md' in z.namelist() else 'assets/v5.json' if 'outcomes.py' in z.namelist() else 'assets/v4.json' if 'operations.py' in z.namelist() else 'assets/v3.json' if 'controls.py' in z.namelist() else 'assets/v2.json')).read_bytes())
+    meta=json.loads((BASE/('assets/v7.json' if 'reality.py' in z.namelist() else 'assets/v6.json' if 'docs/Enforcement.md' in z.namelist() else 'assets/v5.json' if 'outcomes.py' in z.namelist() else 'assets/v4.json' if 'operations.py' in z.namelist() else 'assets/v3.json' if 'controls.py' in z.namelist() else 'assets/v2.json')).read_bytes())
     files={}
     for name,h in meta['hashes'].items():
         data=z.read(name)
